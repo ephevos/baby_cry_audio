@@ -2,6 +2,9 @@ import numpy as np
 import sounddevice as sd
 import soundfile as sf
 from datetime import datetime
+import requests
+import time
+
 from collections import deque
 
 from baby_monitor.mic_array import get_mic_positions
@@ -10,6 +13,32 @@ from baby_monitor.beamformer import STFTDelayAndSumStreaming
 from baby_monitor.filtering import highpass
 from baby_monitor.features import extract_features
 from baby_monitor.detector import CryDetector
+
+
+PUSHOVER_USER_KEY="u61estam1ocv5nbhcjq31xth8ozc6a"
+PUSHOVER_APP_TOKEN="aq1h2kfrfd49ai3krd8xx839b1irrt"
+
+def send_pushover(message, title="Baby monitor"):
+    payload = {
+        "token": PUSHOVER_APP_TOKEN,
+        "user": PUSHOVER_USER_KEY,
+        "title": title,
+        "message": message,
+        "sound": "echo",
+        "priority": 2,      # 🔥 Emergency
+        "retry": 30,        # repeat every 30s
+        "expire": 120      # stop after 10 minutes
+    }
+
+    r = requests.post(
+        "https://api.pushover.net/1/messages.json",
+        data=payload,
+        timeout=5
+    )
+    r.raise_for_status()
+
+
+# send_pushover("baby cry started")
 
 FS = 16000
 N_MICS = 4
@@ -126,6 +155,7 @@ def main():
             # Detection
             if detector.update(rms, hf):
                 print("🔥 BABY CRYING DETECTED!")
+                send_pushover("Pol esta llorando!")
             else:
                 print(f"rms={rms:.3f}, hf={hf:.3e}")
 
