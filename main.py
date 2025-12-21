@@ -8,7 +8,7 @@ import time
 from collections import deque
 
 from baby_monitor.mic_array import get_mic_positions
-from baby_monitor.doa import estimate_doa_srp
+#from baby_monitor.doa import estimate_doa_srp
 from baby_monitor.beamformer import STFTDelayAndSumStreaming
 from baby_monitor.filtering import highpass
 from baby_monitor.features import extract_features
@@ -55,13 +55,23 @@ def normalize_chunk(chunk, target_rms=TARGET_RMS):
     # Apply gain and clip
     return np.clip(chunk * gain, -1.0, 1.0)
 
+def find_input_device(name_substring):
+
+    for i, dev in enumerate(sd.query_devices()):
+        if name_substring in dev['name'] and dev['max_input_channels'] > 0:
+            return i
+    raise RuntimeError(f"Input device '{name_substring}' not found")
+
+
 def main():
     devices = sd.query_devices()
     print(devices)
     mic_positions = get_mic_positions()
 
-    if 'Built-in Microphone' == devices[sd.default.device[0]]['name']:
-        N_MICS = 1
+    #   if 'Built-in Microphone' == devices[sd.default.device[0]]['name']:
+    N_MICS = 4
+    device_index = find_input_device("USB Camera-B4.09.24.1")
+    print("Using input device:", device_index)
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     raw_writer = sf.SoundFile(
@@ -80,8 +90,7 @@ def main():
         subtype="FLOAT"
     )
 
-
-    if N_MICS > 1:
+    if False: #N_MICS > 1:
         # -----------------------------------------------------
         # 1. Record snippet for DOA
         # -----------------------------------------------------
@@ -90,7 +99,7 @@ def main():
         sd.wait()
 
 
-        doa = estimate_doa_srp(snippet, FS, mic_positions)
+        doa = 0 #estimate_doa_srp(snippet, FS, mic_positions)
         print(f"Estimated DOA: {doa:.1f}°")
     else:
         doa = 0
@@ -115,7 +124,7 @@ def main():
     # -----------------------------------------------------
     # 3. Real-time callback
     # -----------------------------------------------------
-    def callback(indata, outdata, frames, time, status):
+    def callback(indata, frames, time, status):
             if status:
                 print(status)
 
@@ -130,6 +139,8 @@ def main():
             # Beamform
             if N_MICS == 1:
                 mono = frame.copy()
+            elif N_MICS == 4:
+                mono = np.sum(frame, axis=1)
             else:
                 if frame.shape[0] < hop_value:
                     # zero-pad last chunk
@@ -163,7 +174,8 @@ def main():
     # 4. Run audio stream
     # -----------------------------------------------------
     try:
-        with sd.Stream(
+        with sd.InputStream(
+            device=device_index,
             samplerate=FS,
             blocksize=hop_value,
             channels=N_MICS,
