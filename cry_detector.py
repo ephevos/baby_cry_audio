@@ -166,11 +166,11 @@ def baby_detector_worker():
         rms, hf = extract_features(mono, FS)
 
         alert = detector.update(rms, hf)
-        with alert_lock:
-            latest_alert = alert
         if alert:
             print("🔥 BABY CRYING DETECTED!")
             send_pushover("Pol esta llorando!")
+            with alert_lock:
+                latest_alert = alert
         else:
             print(f"rms={rms:.3f}, hf={hf:.3e}")
 
