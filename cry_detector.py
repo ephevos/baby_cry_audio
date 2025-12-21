@@ -143,6 +143,7 @@ def baby_detector_worker():
         bf_writer = None
 
     def callback(indata, frames, time, status):
+        global latest_alert
         nonlocal detector, bf
         if status:
             print(status)
@@ -210,17 +211,33 @@ async function updateStatus() {
     const data = await resp.json();
     const alert = data.alert;
     const running = data.running;
+    const debug_raw = data.debug_raw;
+    const debug_bf = data.debug_bf;
 
+    // Background color logic
     if (alert) {
-        document.body.style.background = 'red';      // alert active
+        document.body.style.background = 'red';
     } else if (running) {
-        document.body.style.background = 'green';    // detector running
+        document.body.style.background = 'green';
     } else {
-        document.body.style.background = 'white';    // stopped
+        document.body.style.background = 'white';
     }
+
+    // Set checkbox states
+    document.getElementById('debugRaw').checked = debug_raw;
+    document.getElementById('debugBF').checked = debug_bf;
 
     setTimeout(updateStatus, 500);
 }
+
+async function toggleDebugRaw() {
+    await fetch('/debug_raw', {method:'POST'});
+}
+
+async function toggleDebugBF() {
+    await fetch('/debug_bf', {method:'POST'});
+}
+
 window.onload = updateStatus;
 </script>
 </head>
@@ -232,8 +249,15 @@ window.onload = updateStatus;
 <button onclick="stopDetector()">Stop Detector</button>
 <button onclick="resetAlert()">Reset Alert</button>
 <br>
-<button onclick="toggleDebugRaw()">Toggle Debug Raw WAV</button>
-<button onclick="toggleDebugBF()">Toggle Debug Beamformed WAV</button>
+<label>
+  <input type="checkbox" id="debugRaw" onclick="toggleDebugRaw()">
+  Debug Raw WAV
+</label>
+
+<label>
+  <input type="checkbox" id="debugBF" onclick="toggleDebugBF()">
+  Debug Beamformed WAV
+</label>
 </body>
 </html>
 """
@@ -250,7 +274,9 @@ def status():
     with alert_lock, detector_lock:
         return jsonify({
             "alert": latest_alert,
-            "running": detector_running
+            "running": detector_running,
+            "debug_raw": debug_raw,
+            "debug_bf": debug_bf
         })
 
 @app.route("/start", methods=["POST"])
