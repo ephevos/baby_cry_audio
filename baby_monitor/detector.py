@@ -11,8 +11,8 @@ class CryDetector:
         self,
         rms_th=0.02,
         hf_th=1e-4,
-        window_size=10,
-        vote_th=0.6,
+        window_size=50,
+        vote_th=0.8,
         min_alert_interval=60.0  # seconds
     ):
         self.rms_th = rms_th
