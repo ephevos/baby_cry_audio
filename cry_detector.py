@@ -208,11 +208,19 @@ function toggleDebugBF() { fetch('/debug_bf', {method: 'POST'}); }
 async function updateStatus() {
     const resp = await fetch('/status');
     const data = await resp.json();
-    alert_state = data.alert;
-    document.body.style.background = alert_state ? 'red' : 'white';
+    const alert = data.alert;
+    const running = data.running;
+
+    if (alert) {
+        document.body.style.background = 'red';      // alert active
+    } else if (running) {
+        document.body.style.background = 'green';    // detector running
+    } else {
+        document.body.style.background = 'white';    // stopped
+    }
+
     setTimeout(updateStatus, 500);
 }
-
 window.onload = updateStatus;
 </script>
 </head>
@@ -239,8 +247,11 @@ def index():
 # -------------------------
 @app.route("/status")
 def status():
-    with alert_lock:
-        return jsonify({"alert": latest_alert})
+    with alert_lock, detector_lock:
+        return jsonify({
+            "alert": latest_alert,
+            "running": detector_running
+        })
 
 @app.route("/start", methods=["POST"])
 def start_detector():
